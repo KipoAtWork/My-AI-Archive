@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>设计师样式验收工作台 · Airbnb DLS Edition</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+      background-color: #FFFFFF;
+      color: #222222;
+      overflow: hidden;
+      user-select: none;
+    }
+    /* Airbnb 柔和环境阴影 */
+    .airbnb-shadow {
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+    }
+    .airbnb-shadow-sm {
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+    /* 极简细滚动条 */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #DDDDDD;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #B0B0B0;
+    }
+    /* DevMode 悬停探测高亮 */
+    .devmode-active [data-inspect]:hover {
+      outline: 1.5px solid #FF385C;
+      outline-offset: 2px;
+      cursor: crosshair;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col bg-white text-[#222222]">
+
+  <!-- ==================== 1. 顶部极简导航栏 (64px) ==================== -->
+  <header class="h-16 bg-white border-b border-[#EBEBEB] px-6 flex items-center justify-between shrink-0 z-20 gap-4">
+    <!-- 左侧：标题与克制的进度胶囊 -->
+    <div class="flex items-center gap-3.5 min-w-0">
+      <div class="w-8 h-8 rounded-full bg-[#FF385C] flex items-center justify-center text-white shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+        </svg>
+      </div>
+      <h1 class="text-[15px] font-semibold tracking-tight text-[#222222] truncate">
+        填写页 · 新客券挽留弹窗
+      </h1>
+      <span id="progressPill" class="px-3 py-1 rounded-full bg-[#F7F7F7] text-xs font-medium text-[#717171] whitespace-nowrap">
+        1 / 4 已复核
+      </span>
+    </div>
+
+    <!-- 中间：Airbnb 搜索栏风格一体化多态胶囊 (语言 + 分辨率) -->
+    <div class="hidden md:flex items-center bg-white border border-[#DDDDDD] rounded-full p-1 airbnb-shadow-sm">
+      <!-- 多语言段 -->
+      <div id="localePillGroup" class="flex items-center">
+        <!-- JS 渲染 -->
+      </div>
+
+      <div class="h-5 w-[1px] bg-[#EBEBEB] mx-1.5"></div>
+
+      <!-- 多分辨率断点段 -->
+      <div id="viewportPillGroup" class="flex items-center">
+        <!-- JS 渲染 -->
+      </div>
+    </div>
+
+    <!-- 右侧：低干扰文字按钮 + 唯一珊瑚红主行动胶囊 -->
+    <div class="flex items-center gap-2 shrink-0">
+      <button onclick="openDesignModal()" class="px-3.5 py-2 rounded-full text-[13px] font-medium text-[#222222] hover:bg-[#F7F7F7] transition">
+        查看设计稿
+      </button>
+      <button onclick="openAddModal()" class="px-3.5 py-2 rounded-full text-[13px] font-medium text-[#222222] hover:bg-[#F7F7F7] transition">
+        + 新增差异
+      </button>
+      <button onclick="openSubmitModal()" class="ml-1 px-5 py-2.5 rounded-full bg-[#FF385C] hover:bg-[#E31C5F] text-white text-[13px] font-semibold transition shadow-xs">
+        提交报告
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== 2. 主体三栏留白工作区 ==================== -->
+  <main class="flex-1 flex min-h-0 overflow-hidden">
+
+    <!-- 左栏：场景折叠清单 (300px) -->
+    <aside class="w-[300px] bg-white border-r border-[#EBEBEB] flex flex-col shrink-0">
+      <div class="flex-1 overflow-y-auto px-4 py-5 space-y-5" id="leftSceneList">
+        <!-- JS 动态渲染 -->
+      </div>
+    </aside>
+
+    <!-- 中栏：温暖画廊级画布 (#F7F7F7) -->
+    <section class="flex-1 bg-[#F7F7F7] relative flex flex-col min-w-0 overflow-hidden">
+      <!-- 顶部环境轻提示 -->
+      <div class="pt-5 px-6 flex items-center justify-center pointer-events-none z-10">
+        <div id="envSummaryText" class="text-xs font-medium text-[#717171] bg-white/85 backdrop-blur px-3.5 py-1.5 rounded-full border border-[#EBEBEB]">
+          375 H5 · EN 英语基准
+        </div>
+      </div>
+
+      <!-- 居中画布舞台 -->
+      <div id="canvasStage" class="flex-1 overflow-auto flex items-center justify-center p-8 relative">
+        <div id="mockupWrapper" class="transition-all duration-300 origin-center relative">
+          <!-- JS 动态渲染界面预览 + 标注框 -->
+        </div>
+      </div>
+
+      <!-- DevMode 悬浮测量气泡（开启标尺且悬停/点击元素时显示） -->
+      <div id="devTooltip" class="fixed pointer-events-none hidden z-40 bg-[#222222] text-white rounded-xl px-3.5 py-2.5 text-xs airbnb-shadow max-w-[240px]">
+        <div id="devTooltipTitle" class="font-semibold text-white mb-1">容器模块</div>
+        <div id="devTooltipSpecs" class="text-[11px] text-neutral-300 leading-relaxed space-y-0.5"></div>
+      </div>
+
+      <!-- 底部 Airbnb 地图式悬浮胶囊工具条 -->
+      <div class="pb-6 flex items-center justify-center pointer-events-none z-10">
+        <div class="pointer-events-auto flex items-center gap-1 bg-white border border-[#DDDDDD] rounded-full p-1.5 airbnb-shadow">
+          <button id="devToggleBtn" onclick="toggleDevMode()"
+            class="px-4 py-1.5 rounded-full text-xs font-medium text-[#222222] hover:bg-[#F7F7F7] transition flex items-center gap-2">
+            <span id="devDot" class="w-2 h-2 rounded-full bg-[#B0B0B0] transition-colors"></span>
+            <span>测量标尺 (DevMode)</span>
+          </button>
+
+          <div class="h-4 w-[1px] bg-[#EBEBEB] mx-1"></div>
+
+          <button onclick="adjustZoom(-0.1)" class="w-7 h-7 rounded-full hover:bg-[#F7F7F7] text-[#222222] text-sm flex items-center justify-center transition">−</button>
+          <span id="zoomLabel" class="text-xs font-medium text-[#717171] w-10 text-center">100%</span>
+          <button onclick="adjustZoom(0.1)" class="w-7 h-7 rounded-full hover:bg-[#F7F7F7] text-[#222222] text-sm flex items-center justify-center transition">+</button>
+          <button onclick="resetZoom()" class="px-2.5 py-1 rounded-full hover:bg-[#F7F7F7] text-xs text-[#717171] hover:text-[#222222] transition">重置</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右栏：极简检视器与决策闭环 (360px) -->
+    <aside class="w-[360px] bg-white border-l border-[#EBEBEB] flex flex-col shrink-0">
+      <div id="rightInspectorBody" class="flex-1 overflow-y-auto px-6 py-6 space-y-6">
+        <!-- JS 动态渲染 -->
+      </div>
+
+      <!-- 底部固定决策操作栏 -->
+      <div id="rightActionFooter" class="px-6 py-4 bg-white border-t border-[#EBEBEB] shrink-0">
+        <!-- JS 动态渲染 -->
+      </div>
+    </aside>
+
+  </main>
+
+  <!-- ==================== 弹窗 A：查看设计稿（交互式分屏对比） ==================== -->
+  <div id="designModal" class="fixed inset-0 bg-black/35 backdrop-blur-xs hidden items-center justify-center z-50 p-6">
+    <div class="bg-white rounded-2xl border border-[#EBEBEB] airbnb-shadow w-full max-w-4xl h-[80vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-[#EBEBEB] flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-semibold text-[#222222]">设计稿基准对照</h2>
+          <p class="text-xs text-[#717171] mt-0.5">拖动中间滑块对比 Figma 设计原稿与当前测试环境实现</p>
+        </div>
+        <button onclick="closeDesignModal()" class="w-8 h-8 rounded-full hover:bg-[#F7F7F7] flex items-center justify-center text-[#222222] transition">✕</button>
+      </div>
+
+      <div class="flex-1 bg-[#F7F7F7] flex flex-col items-center justify-center p-6 overflow-auto gap-5">
+        <!-- 交互式分屏对比容器 -->
+        <div class="relative w-[340px] rounded-2xl overflow-hidden airbnb-shadow bg-white border border-[#EBEBEB]">
+          <!-- 底层：线上实现 -->
+          <div class="p-6 pb-4 bg-white">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-[11px] font-medium text-[#717171]">线上实现 · padding-bottom: 16px</span>
+            </div>
+            <div class="text-base font-bold text-[#222222]">Save up to US$15</div>
+            <div class="text-xs text-[#717171] mt-1">Complete booking now to unlock your offer</div>
+            <div class="mt-4 p-3 rounded-xl bg-[#FFF8F9] border border-[#FFDCE2] flex items-center gap-3">
+              <div class="w-10 h-10 rounded-lg bg-[#FF385C] text-white flex items-center justify-center text-xs font-bold shrink-0">-15$</div>
+              <div>
+                <div class="text-xs font-semibold text-[#222222]">New User Hotel Coupon</div>
+                <div class="text-[11px] text-[#717171] mt-0.5">Valid within 24h · Min spend US$50</div>
+              </div>
+            </div>
+            <div class="mt-4 grid grid-cols-2 gap-2.5">
+              <div class="h-10 rounded-full border border-[#222222] flex items-center justify-center text-xs font-medium text-[#222222]">Leave Anyway</div>
+              <div class="h-10 rounded-full bg-[#222222] flex items-center justify-center text-xs font-medium text-white">Claim & Use</div>
+            </div>
+          </div>
+
+          <!-- 顶层：Figma 设计原稿（通过滑块控制宽度） -->
+          <div id="designOverlayLayer" class="absolute inset-0 overflow-hidden bg-white border-r-2 border-[#FF385C]" style="width: 50%;">
+            <div class="w-[340px] p-6 pb-6 bg-white">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-[11px] font-semibold text-[#FF385C]">Figma 设计稿 · padding-bottom: 24px</span>
+              </div>
+              <div class="text-base font-bold text-[#222222]">Save up to US$15</div>
+              <div class="text-xs text-[#717171] mt-1">Complete booking now to unlock your offer</div>
+              <div class="mt-4 p-3 rounded-xl bg-[#FFF8F9] border border-[#FFDCE2] flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-[#FF385C] text-white flex items-center justify-center text-xs font-bold shrink-0">-15$</div>
+                <div>
+                  <div class="text-xs font-semibold text-[#222222]">New User Hotel Coupon</div>
+                  <div class="text-[11px] text-[#717171] mt-0.5">Valid within 24h · Min spend US$50</div>
+                </div>
+              </div>
+              <div class="mt-4 grid grid-cols-2 gap-2.5">
+                <div class="h-10 rounded-full border border-[#222222] flex items-center justify-center text-xs font-medium text-[#222222]">Leave Anyway</div>
+                <div class="h-10 rounded-full bg-[#FF385C] flex items-center justify-center text-xs font-medium text-white">Claim & Use</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 滑动控制条 -->
+        <div class="w-[340px] flex items-center gap-3 bg-white px-4 py-2.5 rounded-full border border-[#EBEBEB] airbnb-shadow-sm">
+          <span class="text-xs text-[#717171] shrink-0">设计稿</span>
+          <input type="range" min="0" max="100" value="50" oninput="updateSplitSlider(this.value)" class="flex-1 accent-[#FF385C] cursor-pointer" />
+          <span class="text-xs text-[#717171] shrink-0">线上</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 B：+ 新增差异（画布拖拽框选） ==================== -->
+  <div id="addModal" class="fixed inset-0 bg-black/35 backdrop-blur-xs hidden items-center justify-center z-50 p-6">
+    <div class="bg-white rounded-2xl border border-[#EBEBEB] airbnb-shadow w-full max-w-2xl overflow-hidden flex flex-col">
+      <div class="px-6 py-4 border-b border-[#EBEBEB] flex items-center justify-between">
+        <h2 class="text-base font-semibold text-[#222222]">新增验收差异</h2>
+        <button onclick="closeAddModal()" class="w-8 h-8 rounded-full hover:bg-[#F7F7F7] flex items-center justify-center text-[#222222]">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2">
+        <!-- 左侧可拖拽框选画布 -->
+        <div class="p-6 bg-[#F7F7F7] flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-[#EBEBEB]">
+          <div id="drawCanvas" class="w-[240px] h-[270px] bg-white rounded-2xl airbnb-shadow-sm border border-[#EBEBEB] p-4 relative cursor-crosshair overflow-hidden">
+            <div class="text-xs font-bold text-[#222222]">Save up to US$15</div>
+            <div class="text-[11px] text-[#717171] mt-1">Complete booking to unlock offer</div>
+            <div class="mt-3 p-2.5 rounded-xl bg-[#FFF8F9] flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-full bg-[#FF385C] text-white text-[10px] font-bold flex items-center justify-center">-15$</div>
+              <div>
+                <div class="text-xs font-semibold text-[#222222]">New User Coupon</div>
+                <div class="text-[10px] text-[#717171]">Valid within 24h</div>
+              </div>
+            </div>
+            <div class="mt-12 grid grid-cols-2 gap-2">
+              <div class="h-8 rounded-full border border-[#DDDDDD] flex items-center justify-center text-[11px] text-[#222222]">Leave</div>
+              <div class="h-8 rounded-full bg-[#222222] flex items-center justify-center text-[11px] text-white">Claim</div>
+            </div>
+
+            <!-- 拖拽选区 -->
+            <div id="selectionRect" class="absolute border-2 border-[#FF385C] bg-[#FF385C]/10 rounded-lg pointer-events-none" style="left: 16px; top: 168px; width: 208px; height: 42px;"></div>
+          </div>
+          <span class="text-xs text-[#717171] mt-3">在预览图上按住左键拖拽框选差异位置</span>
+        </div>
+
+        <!-- 右侧极简表单 -->
+        <div class="p-6 flex flex-col justify-between space-y-4">
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-medium text-[#717171] mb-1.5">问题标题</label>
+              <input id="inputNewTitle" type="text" placeholder="例如：俄语下按钮文案出现折行" class="w-full h-10 px-3.5 rounded-xl bg-[#F7F7F7] text-sm text-[#222222] placeholder:text-[#B0B0B0] focus:outline-none focus:ring-2 focus:ring-[#222222]" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-[#717171] mb-1.5">线上实际</label>
+                <input id="inputNewActual" type="text" placeholder="如：双行显示" class="w-full h-10 px-3.5 rounded-xl bg-[#F7F7F7] text-sm text-[#222222] placeholder:text-[#B0B0B0] focus:outline-none focus:ring-2 focus:ring-[#222222]" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-[#717171] mb-1.5">设计期望</label>
+                <input id="inputNewExpected" type="text" placeholder="如：单行省略" class="w-full h-10 px-3.5 rounded-xl bg-[#F7F7F7] text-sm text-[#222222] placeholder:text-[#B0B0B0] focus:outline-none focus:ring-2 focus:ring-[#222222]" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-[#717171] mb-1.5">补充说明</label>
+              <textarea id="inputNewDesc" rows="3" placeholder="描述具体的视觉偏差..." class="w-full p-3.5 rounded-xl bg-[#F7F7F7] text-sm text-[#222222] placeholder:text-[#B0B0B0] focus:outline-none focus:ring-2 focus:ring-[#222222] resize-none"></textarea>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-2">
+            <button onclick="closeAddModal()" class="px-4 py-2.5 rounded-full text-xs font-medium text-[#717171] hover:bg-[#F7F7F7] transition">取消</button>
+            <button onclick="submitNewIssue()" class="px-5 py-2.5 rounded-full bg-[#FF385C] hover:bg-[#E31C5F] text-white text-xs font-semibold transition">确认添加</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 C：提交报告确认 ==================== -->
+  <div id="submitModal" class="fixed inset-0 bg-black/35 backdrop-blur-xs hidden items-center justify-center z-50 p-6">
+    <div class="bg-white rounded-2xl border border-[#EBEBEB] airbnb-shadow w-full max-w-sm p-6 space-y-5">
+      <div>
+        <h3 class="text-lg font-semibold text-[#222222]">提交验收报告</h3>
+        <p class="text-xs text-[#717171] mt-1 leading-relaxed">仅标记为「有效」的问题将同步给研发与 AI 修复流。</p>
+      </div>
+      <div id="submitSummaryCards" class="grid grid-cols-3 gap-2.5 text-center">
+        <!-- JS 渲染 -->
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button onclick="closeSubmitModal()" class="px-4 py-2.5 rounded-full text-xs font-medium text-[#222222] hover:bg-[#F7F7F7] transition">继续检查</button>
+        <button onclick="confirmFinalSubmit()" class="px-5 py-2.5 rounded-full bg-[#FF385C] hover:bg-[#E31C5F] text-white text-xs font-semibold transition">确认提交</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 轻提示 Toast -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#222222] text-white text-xs font-medium px-4 py-2.5 rounded-full airbnb-shadow opacity-0 pointer-events-none transition-opacity duration-200 z-50">
+    已更新
+  </div>
+
+  <script>
+    // ==================== 1. 状态与数据 ====================
+    const locales = [
+      {
+        id: 'EN',
+        label: 'EN',
+        desc: '英语基准',
+        copy: {
+          title: 'Save up to US$15',
+          subtitle: 'Complete booking now to claim your new user offer',
+          couponTitle: 'New User Hotel Coupon',
+          couponSub: 'Valid within 24h · Min spend US$50',
+          btnLeft: 'Leave Anyway',
+          btnRight: 'Claim & Use',
+          footerLabel: 'Total',
+          footerPrice: 'US$129.00',
+          footerAction: 'Continue'
+        }
+      },
+      {
+        id: 'ZH-TW',
+        label: '繁中',
+        desc: '短文案 · 留白校验',
+        copy: {
+          title: '最高現折 US$15',
+          subtitle: '立即完成預訂即可享新客專屬禮遇',
+          couponTitle: '新客飯店折價券',
+          couponSub: '24小時內有效 · 滿 US$50 可用',
+          btnLeft: '殘忍離開',
+          btnRight: '立即領取',
+          footerLabel: '應付總額',
+          footerPrice: 'US$129.00',
+          footerAction: '去付款'
+        }
+      },
+      {
+        id: 'JA',
+        label: '日本語',
+        desc: '短文案 · 对齐校验',
+        copy: {
+          title: '最大 US$15 OFF',
+          subtitle: '今すぐ予約を完了して新規クーポンを獲得',
+          couponTitle: '新規限定ホテルクーポン',
+          couponSub: '24時間有効 · US$50以上で利用可',
+          btnLeft: '閉じる',
+          btnRight: '獲得する',
+          footerLabel: 'お支払い合計',
+          footerPrice: 'US$129.00',
+          footerAction: '次へ'
+        }
+      },
+      {
+        id: 'RU',
+        label: 'RU',
+        desc: '俄语长文案 · 溢出与折行校验',
+        copy: {
+          title: 'Скидка до US$15 на первое бронирование',
+          subtitle: 'Завершите оформление заказа сейчас, чтобы применить промокод',
+          couponTitle: 'Купон на отели для новых пользователей',
+          couponSub: 'Действителен 24 часа · Мин. US$50',
+          btnLeft: 'Выйти без скидки',
+          btnRight: 'Получить и применить',
+          footerLabel: 'Итого к оплате',
+          footerPrice: 'US$129.00',
+          footerAction: 'Перейти к оплате'
+        }
+      }
+    ];
+
+    const viewports = [
+      { id: '1920', label: '1920', width: 640 },
+      { id: '1440', label: '1440', width: 560 },
+      { id: '1280', label: '1280', width: 480 },
+      { id: '900',  label: '900',  width: 400 },
+      { id: '375',  label: '375 H5', width: 340 }
+    ];
+
+    let appState = {
+      locale: 'EN',
+      viewport: '375',
+      zoom: 1,
+      devMode: false,
+      sceneCollapsed: false,
+      selectedId: '1',
+      issues: [
+        {
+          id: '1',
+          num: '01',
+          title: '弹窗底部内边距偏小',
+          subtitle: '页面 16px · 设计稿 24px',
+          category: '间距规范',
+          status: 'valid', // unreviewed | valid | invalid
+          uncertain: false,
+          actual: '16px',
+          expected: '24px',
+          description: '按钮组底边距离弹窗容器底部仅 16px，视觉上明显贴边；Figma 规范要求弹窗四边内边距统一为 24px。',
+          evidence: 'Figma Node 84:320 · padding: 24px (var(--space-xl))；线上 DOM .dialog-root padding-bottom: 16px。',
+          comment: '确认有效，底部留白不足。',
+          box: { left: '8%', top: '56%', width: '84%', height: '14%' }
+        },
+        {
+          id: '2',
+          num: '02',
+          title: '券卡左侧图标圆角不一致',
+          subtitle: '圆角方形 8px · 设计稿正圆形',
+          category: '形状与圆角',
+          status: 'unreviewed',
+          uncertain: true,
+          actual: '8px (圆角方形)',
+          expected: '50% (正圆形)',
+          description: '优惠券左侧金额徽标当前渲染为 8px 圆角矩形，设计稿中为 40×40px 正圆形徽标。',
+          evidence: 'Figma Node 84:326 · width: 40px, height: 40px, cornerRadius: 20。',
+          comment: '',
+          box: { left: '13%', top: '37%', width: '14%', height: '11%' }
+        },
+        {
+          id: '3',
+          num: '03',
+          title: '俄语长文案下主按钮发生折行',
+          subtitle: '按钮高度撑高至 52px · 期望单行 40px',
+          category: '多语言适配',
+          status: 'unreviewed',
+          uncertain: false,
+          actual: '双行折行 (52px)',
+          expected: '单行或自适应宽度 (40px)',
+          description: '切换至 RU 俄语后，右侧主行动按钮文案过长导致双行折行，破坏双按钮等高对齐。',
+          evidence: 'RU Locale · "Получить и применить" 超出 136px 按钮安全宽度。',
+          comment: '',
+          box: { left: '50%', top: '57%', width: '40%', height: '12%' }
+        },
+        {
+          id: '4',
+          num: '04',
+          title: '金额数字字体族回退偏差',
+          subtitle: 'Trip Geom · 期望 Trip-Inter_Variable',
+          category: '字体排版',
+          status: 'unreviewed',
+          uncertain: true,
+          actual: 'Trip Geom',
+          expected: 'Trip-Inter_Variable',
+          description: '底部吸底栏应付金额数字未命中设计稿指定的变量字体，字重表现略细。',
+          evidence: 'Figma Node 88:105 · fontFamily: "Trip-Inter_Variable", fontWeight: 600。',
+          comment: '',
+          box: { left: '7%', top: '88%', width: '32%', height: '8%' }
+        }
+      ]
+    };
+
+    // ==================== 2. 顶部多态胶囊渲染 ====================
+    function renderTopControls() {
+      const reviewed = appState.issues.filter(i => i.status !== 'unreviewed').length;
+      document.getElementById('progressPill').textContent = `${reviewed} / ${appState.issues.length} 已复核`;
+
+      document.getElementById('localePillGroup').innerHTML = locales.map(l => {
+        const active = appState.locale === l.id;
+        return `
+          <button onclick="switchLocale('${l.id}')"
+            class="px-3 py-1 rounded-full text-xs font-medium transition ${
+              active ? 'bg-[#222222] text-white' : 'text-[#717171] hover:text-[#222222]'
+            }">
+            ${l.label}
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('viewportPillGroup').innerHTML = viewports.map(v => {
+        const active = appState.viewport === v.id;
+        return `
+          <button onclick="switchViewport('${v.id}')"
+            class="px-3 py-1 rounded-full text-xs font-medium transition whitespace-nowrap ${
+              active ? 'bg-[#222222] text-white' : 'text-[#717171] hover:text-[#222222]'
+            }">
+            ${v.label}
+          </button>
+        `;
+      }).join('');
+
+      const curL = locales.find(l => l.id === appState.locale);
+      const curV = viewports.find(v => v.id === appState.viewport);
+      document.getElementById('envSummaryText').textContent = `${curV.label} · ${curL.label} (${curL.desc})`;
+    }
+
+    function switchLocale(id) {
+      appState.locale = id;
+      renderTopControls();
+      renderCenterCanvas();
+    }
+
+    function switchViewport(id) {
+      appState.viewport = id;
+      renderTopControls();
+      renderCenterCanvas();
+    }
+
+    // ==================== 3. 左侧场景与极简列表渲染 ====================
+    function renderLeftSidebar() {
+      const container = document.getElementById('leftSceneList');
+      const itemsHtml = appState.issues.map(item => {
+        const isSelected = appState.selectedId === item.id;
+
+        // 单一状态圆点（克制无噪点）
+        let dotClass = 'bg-[#FFB400]'; // 待复核 / 可疑
+        let statusLabel = '';
+        if (item.status === 'valid') {
+          dotClass = 'bg-[#FF385C]';
+          statusLabel = '<span class="text-[11px] font-medium text-[#FF385C]">有效</span>';
+        } else if (item.status === 'invalid') {
+          dotClass = 'bg-[#DDDDDD]';
+          statusLabel = '<span class="text-[11px] text-[#B0B0B0]">无效</span>';
+        }
+
+        return `
+          <div onclick="selectIssue('${item.id}')"
+            class="py-4 px-3.5 rounded-xl cursor-pointer transition flex items-start gap-3 ${
+              isSelected ? 'bg-[#F7F7F7]' : 'hover:bg-[#F7F7F7]/60'
+            } ${item.status === 'invalid' ? 'opacity-50' : ''}">
+            <span class="w-2 h-2 rounded-full ${dotClass} mt-1.5 shrink-0"></span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[13px] ${isSelected ? 'font-semibold text-[#222222]' : 'font-medium text-[#222222]'} truncate">
+                  ${item.title}
+                </span>
+                ${statusLabel}
+              </div>
+              <p class="text-xs text-[#717171] mt-1 truncate">${item.subtitle}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <div>
+          <button onclick="toggleSceneCollapse()" class="w-full px-2 py-1.5 flex items-center justify-between text-left group">
+            <span class="text-xs font-semibold text-[#717171] tracking-wide">填写页 · 新客券挽留弹窗</span>
+            <svg class="w-3.5 h-3.5 text-[#717171] transition-transform ${appState.sceneCollapsed ? '-rotate-90' : ''}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </button>
+          ${appState.sceneCollapsed ? '' : `<div class="mt-2 divide-y divide-[#EBEBEB]/60">${itemsHtml}</div>`}
+        </div>
+      `;
+    }
+
+    function toggleSceneCollapse() {
+      appState.sceneCollapsed = !appState.sceneCollapsed;
+      renderLeftSidebar();
+    }
+
+    function selectIssue(id) {
+      appState.selectedId = id;
+      renderLeftSidebar();
+      renderCenterCanvas();
+      renderRightInspector();
+    }
+
+    // ==================== 4. 中间画廊画布 & DevMode 标尺渲染 ====================
+    function renderCenterCanvas() {
+      const vp = viewports.find(v => v.id === appState.viewport);
+      const loc = locales.find(l => l.id === appState.locale);
+      const wrapper = document.getElementById('mockupWrapper');
+      wrapper.style.transform = `scale(${appState.zoom})`;
+
+      const isRu = loc.id === 'RU';
+
+      // 生成当前选中的标注框
+      const pinsHtml = appState.issues
+        .filter(i => i.status !== 'invalid')
+        .map(issue => {
+          const isSelected = issue.id === appState.selectedId;
+          return `
+            <div onclick="event.stopPropagation(); selectIssue('${issue.id}')"
+              style="left: ${issue.box.left}; top: ${issue.box.top}; width: ${issue.box.width}; height: ${issue.box.height};"
+              class="absolute rounded-xl transition-all cursor-pointer ${
+                isSelected
+                  ? 'border-2 border-[#FF385C] bg-[#FF385C]/10 z-20'
+                  : 'border border-[#FF385C]/40 hover:border-[#FF385C] z-10'
+              }">
+              <span class="absolute -top-3 -left-2 px-2 py-0.5 rounded-full text-[11px] font-semibold airbnb-shadow-sm transition ${
+                isSelected ? 'bg-[#FF385C] text-white scale-105' : 'bg-white text-[#222222] border border-[#EBEBEB]'
+              }">
+                ${issue.num}
+              </span>
+            </div>
+          `;
+        }).join('');
+
+      wrapper.innerHTML = `
+        <div class="bg-white rounded-2xl airbnb-shadow border border-[#EBEBEB] overflow-hidden relative transition-all duration-300 ${appState.devMode ? 'devmode-active' : ''}"
+             style="width: ${vp.width}px;">
+          <!-- 极简顶部浏览器条 -->
+          <div class="h-9 px-4 border-b border-[#EBEBEB] flex items-center justify-between text-[11px] text-[#717171]">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#EBEBEB]"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-[#EBEBEB]"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-[#EBEBEB]"></span>
+            </div>
+            <span>${vp.label}</span>
+          </div>
+
+          <!-- 模拟页面遮罩与新客券挽留弹窗 -->
+          <div class="bg-[#222222]/45 p-6 sm:p-10 flex items-center justify-center min-h-[380px]">
+            <div data-inspect="弹窗容器 (Dialog)" data-specs="宽度: 320px · 内边距: 24px 24px 16px · 圆角: 16px"
+                 class="w-full max-w-[320px] bg-white rounded-2xl pt-6 px-6 pb-4 airbnb-shadow relative">
+              <h3 data-inspect="主标题 (H3)" data-specs="字号: 16px · 行高: 24px · 字重: 700 · Inter"
+                  class="text-base font-bold text-[#222222] leading-snug">
+                ${loc.copy.title}
+              </h3>
+              <p data-inspect="副标题说明" data-specs="字号: 12px · 行高: 18px · 颜色: #717171"
+                 class="text-xs text-[#717171] mt-1.5 leading-relaxed">
+                ${loc.copy.subtitle}
+              </p>
+
+              <!-- 优惠券卡片 -->
+              <div data-inspect="新客券卡 (Coupon Card)" data-specs="高度: 70px · 内边距: 12px · 圆角: 12px"
+                   class="mt-4 p-3 rounded-xl bg-[#FFF8F9] border border-[#FFDCE2] flex items-center gap-3">
+                <div data-inspect="折扣徽标" data-specs="尺寸: 40×40px · 圆角: 8px (设计期望 50%)"
+                     class="w-10 h-10 rounded-lg bg-[#FF385C] text-white flex items-center justify-center font-bold text-xs shrink-0">
+                  -15$
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-semibold text-[#222222] ${isRu ? '' : 'truncate'}">${loc.copy.couponTitle}</div>
+                  <div class="text-[11px] text-[#717171] mt-0.5 truncate">${loc.copy.couponSub}</div>
+                </div>
+              </div>
+
+              <!-- 底部双按钮 -->
+              <div data-inspect="底部操作按钮组" data-specs="上间距: 16px · 底部留白: 16px (偏差 -8px)"
+                   class="mt-4 grid grid-cols-2 gap-2.5">
+                <button class="min-h-[40px] px-3 py-1.5 rounded-full border border-[#222222] text-xs font-medium text-[#222222] leading-tight">
+                  ${loc.copy.btnLeft}
+                </button>
+                <button class="min-h-[40px] px-3 py-1.5 rounded-full bg-[#222222] text-xs font-medium text-white leading-tight">
+                  ${loc.copy.btnRight}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 底部吸底支付栏 -->
+          <div data-inspect="底部吸底栏" data-specs="高度: 60px · 左右内边距: 20px · 顶边框: #EBEBEB"
+               class="h-[60px] bg-white border-t border-[#EBEBEB] px-5 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-[11px] text-[#717171]">${loc.copy.footerLabel}</div>
+              <div data-inspect="应付金额" data-specs="字号: 15px · 字体: Trip Geom (期望 Trip-Inter)"
+                   class="text-[15px] font-bold text-[#222222]">${loc.copy.footerPrice}</div>
+            </div>
+            <button class="h-10 px-5 rounded-full bg-[#FF385C] text-white text-xs font-semibold ${isRu ? 'max-w-[130px] truncate' : ''}">
+              ${loc.copy.footerAction}
+            </button>
+          </div>
+
+          <!-- 差异高亮标注层 -->
+          ${pinsHtml}
+        </div>
+      `;
+
+      bindDevInspectEvents();
+    }
+
+    function toggleDevMode() {
+      appState.devMode = !appState.devMode;
+      const dot = document.getElementById('devDot');
+      const btn = document.getElementById('devToggleBtn');
+      if (appState.devMode) {
+        dot.className = 'w-2 h-2 rounded-full bg-[#FF385C]';
+        btn.classList.add('bg-[#F7F7F7]', 'font-semibold');
+        showToast('已开启测量标尺，悬停页面元素查看精确数值');
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-[#B0B0B0]';
+        btn.classList.remove('bg-[#F7F7F7]', 'font-semibold');
+        document.getElementById('devTooltip').classList.add('hidden');
+      }
+      renderCenterCanvas();
+    }
+
+    function bindDevInspectEvents() {
+      const tooltip = document.getElementById('devTooltip');
+      if (!appState.devMode) return;
+
+      document.querySelectorAll('[data-inspect]').forEach(el => {
+        el.addEventListener('mousemove', (e) => {
+          if (!appState.devMode) return;
+          e.stopPropagation();
+          document.getElementById('devTooltipTitle').textContent = el.getAttribute('data-inspect');
+          document.getElementById('devTooltipSpecs').textContent = el.getAttribute('data-specs');
+          tooltip.style.left = `${e.clientX + 14}px`;
+          tooltip.style.top = `${e.clientY + 14}px`;
+          tooltip.classList.remove('hidden');
+        });
+        el.addEventListener('mouseleave', () => {
+          tooltip.classList.add('hidden');
+        });
+      });
+    }
+
+    function adjustZoom(delta) {
+      appState.zoom = Math.min(1.5, Math.max(0.7, +(appState.zoom + delta).toFixed(1)));
+      document.getElementById('zoomLabel').textContent = `${Math.round(appState.zoom * 100)}%`;
+      document.getElementById('mockupWrapper').style.transform = `scale(${appState.zoom})`;
+    }
+
+    function resetZoom() {
+      appState.zoom = 1;
+      document.getElementById('zoomLabel').textContent = '100%';
+      document.getElementById('mockupWrapper').style.transform = 'scale(1)';
+    }
+
+    // ==================== 5. 右侧极简检视器与决策闭环 ====================
+    function renderRightInspector() {
+      const issue = appState.issues.find(i => i.id === appState.selectedId) || appState.issues[0];
+      if (!issue) return;
+
+      const body = document.getElementById('rightInspectorBody');
+      body.innerHTML = `
+        <!-- 标题与分类 -->
+        <div>
+          <span class="text-xs font-medium text-[#717171]">${issue.category} · #${issue.num}</span>
+          <h2 class="text-lg font-semibold text-[#222222] mt-1 leading-snug">${issue.title}</h2>
+        </div>
+
+        <!-- 并排对比卡片 (#F7F7F7 柔和圆角卡片，无多余边框) -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="p-4 rounded-xl bg-[#F7F7F7]">
+            <div class="text-xs text-[#717171]">线上实际</div>
+            <div class="text-sm font-semibold text-[#FF385C] mt-1.5 leading-snug">${issue.actual}</div>
+          </div>
+          <div class="p-4 rounded-xl bg-[#F7F7F7]">
+            <div class="text-xs text-[#717171]">设计稿期望</div>
+            <div class="text-sm font-semibold text-[#222222] mt-1.5 leading-snug">${issue.expected}</div>
+          </div>
+        </div>
+
+        <!-- Airbnb 风格手风琴折叠行 -->
+        <div class="divide-y divide-[#EBEBEB] border-t border-b border-[#EBEBEB]">
+          <details open class="group py-4">
+            <summary class="flex items-center justify-between cursor-pointer list-none text-sm font-medium text-[#222222]">
+              <span>问题说明</span>
+              <svg class="w-4 h-4 text-[#717171] group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+              </svg>
+            </summary>
+            <p class="text-[13px] text-[#717171] leading-relaxed mt-2.5">${issue.description}</p>
+          </details>
+
+          <details class="group py-4">
+            <summary class="flex items-center justify-between cursor-pointer list-none text-sm font-medium text-[#222222]">
+              <span>节点溯源 (Evidence)</span>
+              <svg class="w-4 h-4 text-[#717171] group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+              </svg>
+            </summary>
+            <p class="text-xs text-[#717171] leading-relaxed mt-2.5">${issue.evidence}</p>
+          </details>
+        </div>
+
+        <!-- 极简软填充备注框 -->
+        <div>
+          <label class="block text-xs font-medium text-[#717171] mb-2">验收备注</label>
+          <textarea
+            oninput="saveComment('${issue.id}', this.value)"
+            rows="3"
+            placeholder="添加备注..."
+            class="w-full rounded-xl bg-[#F7F7F7] p-3.5 text-[13px] text-[#222222] placeholder:text-[#B0B0B0] focus:outline-none focus:ring-2 focus:ring-[#222222] resize-none">${issue.comment || ''}</textarea>
+        </div>
+      `;
+
+      // 底部操作按钮状态机
+      const footer = document.getElementById('rightActionFooter');
+      if (issue.status === 'unreviewed') {
+        footer.innerHTML = `
+          <div class="grid grid-cols-2 gap-3">
+            <button onclick="decideIssue('${issue.id}', 'invalid')"
+              class="h-11 rounded-full border border-[#222222] bg-white hover:bg-[#F7F7F7] text-[#222222] text-sm font-medium transition">
+              标记无效
+            </button>
+            <button onclick="decideIssue('${issue.id}', 'valid')"
+              class="h-11 rounded-full bg-[#222222] hover:bg-black text-white text-sm font-medium transition">
+              标记有效
+            </button>
+          </div>
+        `;
+      } else {
+        footer.innerHTML = `
+          <div class="flex items-center justify-between gap-3">
+            <button onclick="reopenDecision('${issue.id}')"
+              class="px-4 h-11 rounded-full text-sm font-medium text-[#717171] hover:text-[#222222] hover:bg-[#F7F7F7] transition">
+              修改结论
+            </button>
+            <button onclick="nextUnreviewed()"
+              class="flex-1 h-11 rounded-full bg-[#FF385C] hover:bg-[#E31C5F] text-white text-sm font-semibold transition">
+              下一条待复核
+            </button>
+          </div>
+        `;
+      }
+    }
+
+    function decideIssue(id, status) {
+      const item = appState.issues.find(i => i.id === id);
+      if (!item) return;
+      item.status = status;
+      renderTopControls();
+      renderLeftSidebar();
+      renderCenterCanvas();
+      renderRightInspector();
+      showToast(status === 'valid' ? '已标记为有效' : '已标记为无效');
+    }
+
+    function reopenDecision(id) {
+      const item = appState.issues.find(i => i.id === id);
+      if (!item) return;
+      item.status = 'unreviewed';
+      renderTopControls();
+      renderLeftSidebar();
+      renderRightInspector();
+    }
+
+    function nextUnreviewed() {
+      const next = appState.issues.find(i => i.status === 'unreviewed' && i.id !== appState.selectedId)
+                || appState.issues.find(i => i.status === 'unreviewed');
+      if (next) {
+        selectIssue(next.id);
+      } else {
+        showToast('全部问题已复核完毕');
+      }
+    }
+
+    function saveComment(id, val) {
+      const item = appState.issues.find(i => i.id === id);
+      if (item) item.comment = val;
+    }
+
+    // ==================== 6. 弹窗逻辑 ====================
+    function openDesignModal() {
+      document.getElementById('designModal').classList.remove('hidden');
+      document.getElementById('designModal').classList.add('flex');
+    }
+    function closeDesignModal() {
+      document.getElementById('designModal').classList.add('hidden');
+      document.getElementById('designModal').classList.remove('flex');
+    }
+    function updateSplitSlider(val) {
+      document.getElementById('designOverlayLayer').style.width = `${val}%`;
+    }
+
+    // 新增差异框选
+    let dragging = false, sx = 0, sy = 0;
+    const drawCanvas = document.getElementById('drawCanvas');
+    const selectionRect = document.getElementById('selectionRect');
+    drawCanvas.addEventListener('mousedown', (e) => {
+      const r = drawCanvas.getBoundingClientRect();
+      sx = e.clientX - r.left;
+      sy = e.clientY - r.top;
+      dragging = true;
+      selectionRect.style.left = `${sx}px`;
+      selectionRect.style.top = `${sy}px`;
+      selectionRect.style.width = '0px';
+      selectionRect.style.height = '0px';
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      const r = drawCanvas.getBoundingClientRect();
+      const cx = Math.max(0, Math.min(r.width, e.clientX - r.left));
+      const cy = Math.max(0, Math.min(r.height, e.clientY - r.top));
+      selectionRect.style.left = `${Math.min(sx, cx)}px`;
+      selectionRect.style.top = `${Math.min(sy, cy)}px`;
+      selectionRect.style.width = `${Math.abs(cx - sx)}px`;
+      selectionRect.style.height = `${Math.abs(cy - sy)}px`;
+    });
+    window.addEventListener('mouseup', () => { dragging = false; });
+
+    function openAddModal() {
+      document.getElementById('addModal').classList.remove('hidden');
+      document.getElementById('addModal').classList.add('flex');
+    }
+    function closeAddModal() {
+      document.getElementById('addModal').classList.add('hidden');
+      document.getElementById('addModal').classList.remove('flex');
+    }
+    function submitNewIssue() {
+      const title = document.getElementById('inputNewTitle').value.trim() || '新增视觉样式差异';
+      const actual = document.getElementById('inputNewActual').value.trim() || '见标注区域';
+      const expected = document.getElementById('inputNewExpected').value.trim() || '符合设计稿规范';
+      const desc = document.getElementById('inputNewDesc').value.trim() || '设计师人工复核发现的样式偏差。';
+
+      const nextNum = String(appState.issues.length + 1).padStart(2, '0');
+      const newId = String(Date.now());
+      appState.issues.push({
+        id: newId,
+        num: nextNum,
+        title,
+        subtitle: `${actual} · 期望 ${expected}`,
+        category: '人工新增',
+        status: 'valid',
+        uncertain: false,
+        actual,
+        expected,
+        description: desc,
+        evidence: `设计师于 ${appState.viewport} · ${appState.locale} 视图下人工框选录入。`,
+        comment: '',
+        box: { left: '14%', top: '48%', width: '72%', height: '14%' }
+      });
+
+      document.getElementById('inputNewTitle').value = '';
+      document.getElementById('inputNewActual').value = '';
+      document.getElementById('inputNewExpected').value = '';
+      document.getElementById('inputNewDesc').value = '';
+
+      closeAddModal();
+      renderTopControls();
+      selectIssue(newId);
+      showToast('已添加至验收列表');
+    }
+
+    function openSubmitModal() {
+      const valid = appState.issues.filter(i => i.status === 'valid').length;
+      const invalid = appState.issues.filter(i => i.status === 'invalid').length;
+      const pending = appState.issues.filter(i => i.status === 'unreviewed').length;
+
+      document.getElementById('submitSummaryCards').innerHTML = `
+        <div class="p-3 rounded-xl bg-[#F7F7F7]">
+          <div class="text-lg font-bold text-[#FF385C]">${valid}</div>
+          <div class="text-[11px] text-[#717171] mt-0.5">有效问题</div>
+        </div>
+        <div class="p-3 rounded-xl bg-[#F7F7F7]">
+          <div class="text-lg font-bold text-[#222222]">${invalid}</div>
+          <div class="text-[11px] text-[#717171] mt-0.5">已忽略</div>
+        </div>
+        <div class="p-3 rounded-xl bg-[#F7F7F7]">
+          <div class="text-lg font-bold text-[#717171]">${pending}</div>
+          <div class="text-[11px] text-[#717171] mt-0.5">待复核</div>
+        </div>
+      `;
+      document.getElementById('submitModal').classList.remove('hidden');
+      document.getElementById('submitModal').classList.add('flex');
+    }
+    function closeSubmitModal() {
+      document.getElementById('submitModal').classList.add('hidden');
+      document.getElementById('submitModal').classList.remove('flex');
+    }
+    function confirmFinalSubmit() {
+      closeSubmitModal();
+      showToast('报告已提交并同步给研发');
+    }
+
+    let toastTimeout = null;
+    function showToast(text) {
+      const el = document.getElementById('toast');
+      el.textContent = text;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    // 初始化
+    renderTopControls();
+    renderLeftSidebar();
+    renderCenterCanvas();
+    renderRightInspector();
+  </script>
+</body>
+</html>
